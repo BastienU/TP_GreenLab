@@ -7,3 +7,7 @@ dbt/.user.yml
 
 # Sujet du cours (dépôt public)
 *.pdf
+
+# Copies locales des sources (Airbyte lit les URL)
+data/
+__pycache__/
