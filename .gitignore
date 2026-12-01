@@ -1,0 +1,9 @@
+.env
+.DS_Store
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+
+# Sujet du cours (dépôt public)
+*.pdf
