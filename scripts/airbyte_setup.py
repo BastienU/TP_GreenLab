@@ -3,8 +3,7 @@
 Usage :
     python3 scripts/airbyte_setup.py
 
-Seule InfoClimat est configurée ici. Le connecteur File ne convient pas aux Excel :
-il fusionne les onglets et perd la date, qui n'existe que dans leur nom.
+Prérequis : docker compose run --rm extract, puis docker compose up -d sftp
 
 Relançable : les éléments déjà présents sont réutilisés.
 Les secrets sont lus localement (abctl et .env) et ne sont jamais affichés.
@@ -28,9 +27,52 @@ BASE_URL = (
 DESTINATION = "GreenLab PostgreSQL"
 
 
-def datasets():
-    """Flux à ingérer : (nom de la table, format, fichier)."""
-    yield "infoclimat", "json", "Data_Source1_011024-071024.json"
+def build_sources(env):
+    """Sources Airbyte : (nom, configuration, flux). Un flux = une table RAW."""
+    yield (
+        "infoclimat",
+        {
+            "sourceType": "file",
+            "dataset_name": "infoclimat",
+            "format": "json",
+            "url": BASE_URL + "Data_Source1_011024-071024.json",
+            "provider": {"storage": "HTTPS", "user_agent": False},
+        },
+        ["infoclimat"],
+    )
+
+    # Le connecteur File fusionne les onglets Excel et perd la date, qui n'existe
+    # que dans leur nom. On lit donc un CSV par onglet : le nom du fichier est
+    # conservé dans _ab_source_file_url.
+    stations = ["ichtegem", "la_madeleine"]
+    yield (
+        "weather_underground",
+        {
+            "sourceType": "sftp-bulk",
+            "host": "host.docker.internal",
+            "port": int(env["SFTP_PORT"]),
+            "username": env["SFTP_USER"],
+            "credentials": {"auth_type": "password", "password": env["SFTP_PASSWORD"]},
+            "folder_path": "/wu",
+            "streams": [
+                {
+                    "name": f"wu_{station}",
+                    "globs": [f"**/{station}/*.csv"],
+                    "validation_policy": "Emit Record",
+                    "schemaless": False,
+                    # Aucune conversion de type : tout reste en texte (RAW).
+                    "format": {
+                        "filetype": "csv",
+                        "delimiter": ",",
+                        "encoding": "utf8",
+                        "inference_type": "None",
+                    },
+                }
+                for station in stations
+            ],
+        },
+        [f"wu_{station}" for station in stations],
+    )
 
 
 def read_env():
@@ -102,10 +144,10 @@ class Airbyte:
     def post(self, path, body):
         return self._send("POST", path, body)
 
-    def find_or_create(self, kind, id_key, name, body):
+    def find_or_create(self, kind, id_key, match, body):
         existing = self.get(f"/{kind}?limit=100").get("data", [])
         for item in existing:
-            if item["name"] == name:
+            if all(item.get(key) == value for key, value in match.items()):
                 return item[id_key], False
         return self.post(f"/{kind}", body)[id_key], True
 
@@ -118,7 +160,7 @@ def main():
     destination_id, _ = api.find_or_create(
         "destinations",
         "destinationId",
-        DESTINATION,
+        {"name": DESTINATION},
         {
             "name": DESTINATION,
             "workspaceId": workspace,
@@ -138,33 +180,27 @@ def main():
     print(f"Destination : {DESTINATION}")
 
     failures = []
-    for index, (name, fmt, file) in enumerate(datasets()):
-        config = {
-            "sourceType": "file",
-            "dataset_name": name,
-            "format": fmt,
-            "url": BASE_URL + file,
-            "provider": {"storage": "HTTPS", "user_agent": False},
-        }
-
+    for index, (name, config, streams) in enumerate(build_sources(env)):
         source_id, _ = api.find_or_create(
             "sources",
             "sourceId",
-            name,
+            {"name": name},
             {"name": name, "workspaceId": workspace, "configuration": config},
         )
-        connection_name = f"{name} -> raw"
         connection_id, created = api.find_or_create(
             "connections",
             "connectionId",
-            connection_name,
+            {"sourceId": source_id, "destinationId": destination_id},
             {
-                "name": connection_name,
+                "name": f"{name} -> raw",
                 "sourceId": source_id,
                 "destinationId": destination_id,
                 "namespaceDefinition": "destination",
                 "configurations": {
-                    "streams": [{"name": name, "syncMode": "full_refresh_overwrite"}]
+                    "streams": [
+                        {"name": stream, "syncMode": "full_refresh_overwrite"}
+                        for stream in streams
+                    ]
                 },
                 # Tous les jours vers 6 h UTC, décalé de 3 min par connexion
                 # pour limiter la mémoire utilisée en même temps.

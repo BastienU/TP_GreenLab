@@ -35,5 +35,24 @@ services:
       postgres:
         condition: service_healthy
 
+  # Lancé à la demande : docker compose run --rm extract
+  extract:
+    build: ./docker/extract
+    profiles: ["tools"]
+    volumes:
+      - ./data:/data
+
+  # Sert les CSV à Airbyte (sftp://host.docker.internal:2222/wu)
+  sftp:
+    image: atmoz/sftp:alpine
+    platform: linux/amd64
+    container_name: greenlab-sftp
+    restart: unless-stopped
+    command: "${SFTP_USER}:${SFTP_PASSWORD}:1001"
+    ports:
+      - "127.0.0.1:${SFTP_PORT}:22"
+    volumes:
+      - ./data/sftp:/home/${SFTP_USER}/wu:ro
+
 volumes:
   postgres_data:
