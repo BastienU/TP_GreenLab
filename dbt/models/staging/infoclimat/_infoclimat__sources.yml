@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: infoclimat
+    description: Données brutes du réseau InfoClimat, chargées par Airbyte (connecteur File).
+    schema: raw
+    tables:
+      - name: infoclimat
+        description: >
+          Une ligne contenant le fichier JSON complet : stations, métadonnées
+          des mesures et relevés par station (clé hourly).
+        columns:
+          - name: stations
+            description: Liste des stations (identifiant, nom, coordonnées, licence).
+          - name: hourly
+            description: Relevés par identifiant de station, horodatés en UTC (dh_utc).
+          - name: metadata
+            description: Libellé et unité de chaque mesure.
+
+models:
+  - name: stg_infoclimat__stations
+    description: Une ligne par station InfoClimat.
+  - name: stg_infoclimat__observations
+    description: >
+      Une ligne par relevé InfoClimat, valeurs typées. Les unités d'origine
+      sont déjà celles du modèle (°C, km/h, hPa, mm, m, octas).
