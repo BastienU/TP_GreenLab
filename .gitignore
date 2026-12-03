@@ -11,3 +11,6 @@ dbt/.user.yml
 # Copies locales des sources (Airbyte lit les URL)
 data/
 __pycache__/
+
+# Configuration locale de l’éditeur
+.claude/

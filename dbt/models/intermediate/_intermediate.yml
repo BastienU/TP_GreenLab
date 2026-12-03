@@ -3,8 +3,29 @@ version: 2
 models:
   - name: int_weather_stations
     description: Stations InfoClimat et Weather Underground dans un format commun.
+    columns:
+      - name: station_id
+        description: Identifiant de la station dans son réseau.
+        data_tests:
+          - unique
+          - not_null
+
   - name: int_weather_observations
     description: >
       Relevés des deux réseaux dans un format commun (unités métriques,
       horodatage UTC). observation_id est le hachage MD5 de la station et de
       l'horodatage.
+    columns:
+      - name: observation_id
+        description: Clé du relevé.
+        data_tests:
+          - unique
+          - not_null
+      - name: station_id
+        description: Identifiant de la station.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_weather_stations')
+                field: station_id

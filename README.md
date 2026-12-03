@@ -111,3 +111,31 @@ Les tables `marts` ont un contrat dbt appliqué (`models/marts/_marts.yml`) : ty
 ```bash
 docker exec -i greenlab-postgres psql -U greenlab -d greenlab < scripts/performance.sql
 ```
+
+## Tests et documentation (étape 4)
+
+```bash
+docker compose run --rm dbt build
+```
+
+`dbt build` construit chaque modèle puis lance ses tests : un test en échec bloque les modèles qui en dépendent.
+
+| Type | Où | Exemples |
+|---|---|---|
+| Standards | fichiers `_*.yml` | `unique`, `not_null`, `relationships`, `accepted_values` sur les clés et valeurs critiques |
+| Générique maison | `tests/generic/value_between.sql` | plages plausibles (température, humidité, pression…) |
+| Métier | `tests/assert_*.sql` | point de rosée ≤ température, rafale ≥ vent moyen, cumul de pluie, complétude RAW → faits, stations sans relevé, pression entre stations voisines |
+
+Le test de pression est en avertissement : il signale qu'Ichtegem mesure environ 6,7 hPa de moins que la médiane régionale, avec un écart constant (capteur probablement non ramené au niveau de la mer). La valeur est conservée telle quelle.
+
+Documentation et lineage :
+
+```bash
+docker compose run --rm dbt docs generate
+```
+
+```bash
+docker compose run --rm -p 127.0.0.1:8080:8080 dbt docs serve --host 0.0.0.0 --port 8080 --no-browser
+```
+
+Puis ouvrir http://localhost:8080.

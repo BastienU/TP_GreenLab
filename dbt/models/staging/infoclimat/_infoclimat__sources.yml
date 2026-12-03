@@ -12,15 +12,71 @@ sources:
         columns:
           - name: stations
             description: Liste des stations (identifiant, nom, coordonnées, licence).
+            data_tests:
+              - not_null
           - name: hourly
             description: Relevés par identifiant de station, horodatés en UTC (dh_utc).
+            data_tests:
+              - not_null
           - name: metadata
             description: Libellé et unité de chaque mesure.
 
 models:
   - name: stg_infoclimat__stations
     description: Une ligne par station InfoClimat.
+    columns:
+      - name: station_id
+        description: Identifiant InfoClimat de la station.
+        data_tests:
+          - unique
+          - not_null
+      - name: station_type
+        description: Type de station InfoClimat.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['synop', 'static']
+
   - name: stg_infoclimat__observations
     description: >
       Une ligne par relevé InfoClimat, valeurs typées. Les unités d'origine
       sont déjà celles du modèle (°C, km/h, hPa, mm, m, octas).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "station_id || '|' || observed_at"
+    columns:
+      - name: station_id
+        description: Identifiant de la station.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_infoclimat__stations')
+                field: station_id
+      - name: observed_at
+        description: Horodatage du relevé (UTC).
+        data_tests:
+          - not_null
+      - name: temperature_c
+        description: Température (°C).
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: -30
+                max_value: 45
+      - name: humidity_pct
+        description: Humidité relative (%).
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: pressure_hpa
+        description: Pression au niveau de la mer (hPa).
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 950
+                max_value: 1050
