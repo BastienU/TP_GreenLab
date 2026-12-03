@@ -139,3 +139,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 dbt docs serve --host 0.0.0.0 --p
 ```
 
 Puis ouvrir http://localhost:8080.
+
+## AWS (étape 5)
+
+Recherches sur le déploiement de la plateforme sur AWS (RDS, ECS, sauvegardes, CloudWatch) : [docs/aws.md](docs/aws.md).
