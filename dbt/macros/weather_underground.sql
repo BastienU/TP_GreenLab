@@ -1,9 +1,10 @@
 {#
-    Les valeurs Weather Underground sont du texte : un nombre, une espace
-    insécable (chr(160)) puis l'unité, par exemple « 56.8 °F ».
+    Les valeurs Weather Underground sont du texte : un nombre, une espace puis
+    l'unité, par exemple « 56.8 °F ». L'espace insécable de l'Excel d'origine
+    (chr(160)) est aussi acceptée.
 #}
-{% macro wu_number(column) -%}
-    nullif(split_part({{ column }}, chr(160), 1), '')::numeric
+{% macro wu_number(value) -%}
+    nullif(split_part(replace({{ value }}, chr(160), ' '), ' ', 1), '')::numeric
 {%- endmacro %}
 
 {% macro stage_weather_underground(table_name, station_id) %}
@@ -11,30 +12,40 @@ with source as (
     select * from {{ source('weather_underground', table_name) }}
 ),
 
+-- Une ligne RAW par station : le JSON du classeur, une clé par onglet (JJMMAA),
+-- chacune contenant la liste des relevés du jour.
+readings as (
+    select
+        day.key as day_key,
+        reading.value as reading,
+        source._ab_source_file_url,
+        source._airbyte_extracted_at
+    from source,
+        jsonb_each(source.data) as day,
+        jsonb_array_elements(day.value) as reading
+),
+
 cleaned as (
     select
         '{{ station_id }}' as station_id,
-        -- La date n'existe que dans le nom du fichier : /wu/<station>/JJMMAA.csv
-        to_date(
-            substring(_ab_source_file_url from '([0-9]{6})\.csv$'), 'DDMMYY'
-        ) as observation_date_local,
-        "Time"::time as observation_time_local,
-        {{ wu_number('"Temperature"') }} as temperature_f,
-        {{ wu_number('"Dew_Point"') }} as dew_point_f,
-        {{ wu_number('"Humidity"') }} as humidity_pct,
-        nullif("Wind", '') as wind_direction_label,
-        {{ wu_number('"Speed"') }} as wind_speed_mph,
-        {{ wu_number('"Gust"') }} as wind_gust_mph,
-        {{ wu_number('"Pressure"') }} as pressure_inhg,
-        {{ wu_number('"Precip__Rate_"') }} as precip_rate_in_h,
-        {{ wu_number('"Precip__Accum_"') }} as precip_accum_in,
-        {{ wu_number('"UV"') }} as uv_index,
-        {{ wu_number('"Solar"') }} as solar_radiation_w_m2,
-        _ab_source_file_url as source_file,
+        -- La date n'existe que dans le nom de l'onglet
+        to_date(day_key, 'DDMMYY') as observation_date_local,
+        (reading ->> 'Time')::time as observation_time_local,
+        {{ wu_number("reading ->> 'Temperature'") }} as temperature_f,
+        {{ wu_number("reading ->> 'Dew Point'") }} as dew_point_f,
+        {{ wu_number("reading ->> 'Humidity'") }} as humidity_pct,
+        nullif(reading ->> 'Wind', '') as wind_direction_label,
+        {{ wu_number("reading ->> 'Speed'") }} as wind_speed_mph,
+        {{ wu_number("reading ->> 'Gust'") }} as wind_gust_mph,
+        {{ wu_number("reading ->> 'Pressure'") }} as pressure_inhg,
+        {{ wu_number("reading ->> 'Precip. Rate.'") }} as precip_rate_in_h,
+        {{ wu_number("reading ->> 'Precip. Accum.'") }} as precip_accum_in,
+        {{ wu_number("reading ->> 'UV'") }} as uv_index,
+        {{ wu_number("reading ->> 'Solar'") }} as solar_radiation_w_m2,
+        _ab_source_file_url || '#' || day_key as source_file,
         _airbyte_extracted_at as extracted_at
-    from source
-    -- Chaque onglet contient une ligne entièrement vide
-    where "Time" is not null
+    from readings
+    where reading ->> 'Time' is not null
 )
 
 select

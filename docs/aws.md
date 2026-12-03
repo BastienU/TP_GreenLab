@@ -126,7 +126,7 @@ Amazon ECS (Elastic Container Service) exécute des conteneurs Docker sans avoir
    - **secrets** : `POSTGRES_PASSWORD` injecté depuis Secrets Manager, jamais écrit dans la définition ;
    - **commande** : `build` (le point d'entrée de l'image est déjà `dbt`).
 3. Planifier la tâche avec **EventBridge Scheduler**, la méthode recommandée par AWS. Par exemple une expression cron tous les jours à 7 h, après les synchronisations Airbyte de 6 h.
-4. La tâche démarre dans les sous-réseaux privés, se connecte à RDS, lance les modèles et les 86 tests, puis s'arrête. Si un test échoue, `dbt` renvoie un code d'erreur et la tâche est marquée en échec.
+4. La tâche démarre dans les sous-réseaux privés, se connecte à RDS, lance les modèles et les 77 tests, puis s'arrête. Si un test échoue, `dbt` renvoie un code d'erreur et la tâche est marquée en échec.
 
 Amélioration possible : orchestrer Airbyte et dbt dans un même flux (AWS Step Functions, ou un orchestrateur comme Airflow) pour lancer dbt dès la fin réelle des synchronisations, au lieu de se fier à l'horaire.
 

@@ -9,6 +9,7 @@ Pipeline ELT de données météorologiques : Airbyte (ingestion) → PostgreSQL 
 | PostgreSQL 17 | Docker Compose | `localhost:5432`, base `greenlab` |
 | dbt Core + dbt-postgres | Docker Compose (à la demande) | `docker compose run --rm dbt <commande>` |
 | Airbyte | `abctl` (Kubernetes local dans Docker) | http://localhost:8000 |
+| Conversion Excel → JSON | Docker Compose (cron, en continu) | `docker compose logs convert` |
 | SFTP | Docker Compose | `localhost:2222`, lu par Airbyte |
 
 Airbyte ne prend plus en charge Docker Compose : `abctl` est la méthode officielle.
@@ -56,23 +57,32 @@ Les identifiants sont dans `.env`, qui n'est pas versionné.
 | Source | Connecteur Airbyte | Tables RAW | Lignes attendues |
 |---|---|---|---|
 | InfoClimat (JSON) | File (HTTPS) | `raw.infoclimat` | 1 |
-| Weather Underground Ichtegem | SFTP Bulk (CSV) | `raw.wu_ichtegem` | 1 906 |
-| Weather Underground La Madeleine | SFTP Bulk (CSV) | `raw.wu_la_madeleine` | 1 915 |
+| Weather Underground Ichtegem | SFTP Bulk (JSON) | `raw.wu_ichtegem` | 1 (1 899 relevés) |
+| Weather Underground La Madeleine | SFTP Bulk (JSON) | `raw.wu_la_madeleine` | 1 (1 908 relevés) |
 
-- Destination : PostgreSQL, schéma `raw`.
+- Destination : PostgreSQL, schéma `raw`, option « Drop tables with CASCADE » : les vues dbt qui dépendent des tables RAW sont supprimées à chaque synchronisation, puis recréées par `dbt build`.
 - Mode : Full Refresh Overwrite (sources statiques, aucun doublon).
 - Fréquence : quotidienne, à 6 h UTC.
 - InfoClimat : une ligne JSON imbriquée, découpée ensuite par dbt.
-- Weather Underground : 7 onglets par classeur, dont une ligne vide chacun. La date n'existe que dans le nom de l'onglet (JJMMAA). Le connecteur File fusionne les onglets et perd cette date : chaque onglet est donc exporté en CSV sans modifier les valeurs, et le nom du fichier est conservé dans `_ab_source_file_url`.
+- Weather Underground : 7 onglets par classeur, dont une ligne vide chacun. La date n'existe que dans le nom de l'onglet (JJMMAA). Le connecteur File fusionne les onglets et perd cette date.
+
+### Conversion automatique Excel → JSON
+
+Le service `convert` transforme chaque classeur `data/sources/wu_*.xlsx` en `data/sftp/wu_*.json`, une clé par onglet :
+
+```json
+{"011024": [{"Time": "00:04:00", "Temperature": "56.8 °F", "...": "..."}], "021024": ["..."]}
+```
+
+- Aucune conversion manuelle : le conteneur convertit au démarrage, puis **cron** relance la conversion chaque jour à 5 h 45 UTC, avant la synchronisation Airbyte de 6 h (`docker/convert/crontab`).
+- Seuls les classeurs nouveaux ou modifiés sont reconvertis. Le fichier est écrit puis renommé, pour qu'Airbyte ne lise jamais un JSON incomplet.
+- Le résultat est identique aux fichiers JSON Weather Underground fournis pour le projet. Les lignes vides sont retirées.
+- Airbyte lit chaque JSON comme un seul enregistrement, sans schéma : une ligne RAW par station, dans la colonne `data`. dbt déplie ensuite les jours et les relevés.
 
 Placer les classeurs dans `data/sources/` (`wu_ichtegem.xlsx`, `wu_la_madeleine.xlsx`), puis :
 
 ```bash
-docker compose run --rm extract
-```
-
-```bash
-docker compose up -d sftp
+docker compose up -d --build convert sftp
 ```
 
 ```bash

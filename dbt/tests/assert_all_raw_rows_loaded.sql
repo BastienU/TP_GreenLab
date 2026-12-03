@@ -10,13 +10,17 @@ with raw_counts as (
 
     union all
     select 'IICHTE19', count(*)
-    from {{ source('weather_underground', 'wu_ichtegem') }}
-    where "Time" is not null
+    from {{ source('weather_underground', 'wu_ichtegem') }} as raw,
+        jsonb_each(raw.data) as day,
+        jsonb_array_elements(day.value) as reading
+    where reading.value ->> 'Time' is not null
 
     union all
     select 'ILAMAD25', count(*)
-    from {{ source('weather_underground', 'wu_la_madeleine') }}
-    where "Time" is not null
+    from {{ source('weather_underground', 'wu_la_madeleine') }} as raw,
+        jsonb_each(raw.data) as day,
+        jsonb_array_elements(day.value) as reading
+    where reading.value ->> 'Time' is not null
 ),
 
 fact_counts as (
