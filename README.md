@@ -93,3 +93,21 @@ docker compose run --rm dbt build
 | Marts | `marts` | table | Schéma en étoile : `fct_weather_observations`, `dim_weather_stations`, `dim_date` |
 
 Conversions Weather Underground : °F → °C, mph → km/h, inHg → hPa, in → mm, direction cardinale → degrés. Les heures locales (Europe/Paris, Europe/Brussels) sont converties en UTC.
+
+## Optimisation et intégrité (étape 3)
+
+Les tables `marts` ont un contrat dbt appliqué (`models/marts/_marts.yml`) : types, clés et contraintes sont créés dans PostgreSQL, et `dbt build` échoue si les données ne les respectent pas.
+
+| Table | Clé primaire | Clés étrangères | Index supplémentaires |
+|---|---|---|---|
+| `fct_weather_observations` | `observation_id` | `station_id` → `dim_weather_stations`, `date_day` → `dim_date` | unique `(station_id, observed_at)`, `date_day` |
+| `dim_weather_stations` | `station_id` | | |
+| `dim_date` | `date_day` | | |
+
+- Contraintes `not null` sur les clés, et contrôles de plage sur les mesures (humidité 0–100 %, direction 0–360°, pression 850–1 100 hPa, précipitations ≥ 0…).
+- Pas d'index sur les dimensions en dehors de la clé primaire : elles ne comptent que 6 et 8 lignes.
+- Plans d'exécution des requêtes types :
+
+```bash
+docker exec -i greenlab-postgres psql -U greenlab -d greenlab < scripts/performance.sql
+```
