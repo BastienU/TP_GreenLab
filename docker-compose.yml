@@ -35,14 +35,17 @@ services:
       postgres:
         condition: service_healthy
 
-  # Lancé à la demande : docker compose run --rm extract
-  extract:
-    build: ./docker/extract
-    profiles: ["tools"]
+  # Convertit les classeurs Excel en JSON : au démarrage, puis chaque jour
+  # à 5 h 45 UTC grâce à cron (voir docker/convert/crontab).
+  convert:
+    build: ./docker/convert
+    container_name: greenlab-convert
+    restart: unless-stopped
     volumes:
-      - ./data:/data
+      - ./data/sources:/data/sources:ro
+      - ./data/sftp:/data/sftp
 
-  # Sert les CSV à Airbyte (sftp://host.docker.internal:2222/wu)
+  # Sert les JSON à Airbyte (sftp://host.docker.internal:2222/wu)
   sftp:
     image: atmoz/sftp:alpine
     platform: linux/amd64

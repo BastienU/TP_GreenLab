@@ -3,7 +3,7 @@
 Usage :
     python3 scripts/airbyte_setup.py
 
-Prérequis : docker compose run --rm extract, puis docker compose up -d sftp
+Prérequis : docker compose up -d convert sftp (conversion Excel -> JSON par cron)
 
 Relançable : les éléments déjà présents sont réutilisés.
 Les secrets sont lus localement (abctl et .env) et ne sont jamais affichés.
@@ -25,6 +25,8 @@ BASE_URL = (
     "922_Data+Engineer/922_P8/"
 )
 DESTINATION = "GreenLab PostgreSQL"
+# Anciennes sources (CSV) remplacées : supprimées avec leurs connexions.
+OBSOLETE_SOURCES = ["weather_underground"]
 
 
 def build_sources(env):
@@ -42,11 +44,12 @@ def build_sources(env):
     )
 
     # Le connecteur File fusionne les onglets Excel et perd la date, qui n'existe
-    # que dans leur nom. On lit donc un CSV par onglet : le nom du fichier est
-    # conservé dans _ab_source_file_url.
+    # que dans leur nom. Le service convert transforme donc chaque classeur en
+    # JSON, une clé par onglet (date JJMMAA). Le fichier tient sur une ligne :
+    # il est lu en JSONL, sans schéma (schemaless), dans une colonne « data ».
     stations = ["ichtegem", "la_madeleine"]
     yield (
-        "weather_underground",
+        "weather_underground_json",
         {
             "sourceType": "sftp-bulk",
             "host": "host.docker.internal",
@@ -57,16 +60,10 @@ def build_sources(env):
             "streams": [
                 {
                     "name": f"wu_{station}",
-                    "globs": [f"**/{station}/*.csv"],
+                    "globs": [f"wu_{station}.json"],
                     "validation_policy": "Emit Record",
-                    "schemaless": False,
-                    # Aucune conversion de type : tout reste en texte (RAW).
-                    "format": {
-                        "filetype": "csv",
-                        "delimiter": ",",
-                        "encoding": "utf8",
-                        "inference_type": "None",
-                    },
+                    "schemaless": True,
+                    "format": {"filetype": "jsonl"},
                 }
                 for station in stations
             ],
@@ -144,6 +141,9 @@ class Airbyte:
     def post(self, path, body):
         return self._send("POST", path, body)
 
+    def delete(self, path):
+        return self._send("DELETE", path)
+
     def find_or_create(self, kind, id_key, match, body):
         existing = self.get(f"/{kind}?limit=100").get("data", [])
         for item in existing:
@@ -178,6 +178,11 @@ def main():
         },
     )
     print(f"Destination : {DESTINATION}")
+
+    for source in api.get("/sources?limit=100").get("data", []):
+        if source["name"] in OBSOLETE_SOURCES:
+            api.delete(f"/sources/{source['sourceId']}")
+            print(f"Ancienne source supprimée : {source['name']}")
 
     failures = []
     for index, (name, config, streams) in enumerate(build_sources(env)):

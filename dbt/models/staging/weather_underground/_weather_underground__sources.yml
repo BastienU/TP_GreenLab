@@ -4,22 +4,31 @@ sources:
   - name: weather_underground
     description: >
       Données brutes des stations amateurs Weather Underground, chargées par
-      Airbyte (connecteur SFTP Bulk, un CSV par onglet Excel). Toutes les
-      valeurs sont du texte avec leur unité.
+      Airbyte (connecteur SFTP Bulk, JSON sans schéma). Une ligne par station :
+      le classeur Excel converti en JSON par cron, une clé par onglet (date
+      JJMMAA). Les valeurs sont du texte avec leur unité.
     schema: raw
     tables:
       - name: wu_ichtegem
         description: Station IICHTE19 (Ichtegem, Belgique), un relevé toutes les 5 minutes.
         columns:
+          - name: data
+            description: JSON du classeur, une clé par jour (JJMMAA) avec la liste des relevés.
+            data_tests:
+              - not_null
           - name: _ab_source_file_url
-            description: Fichier CSV d'origine, dont le nom porte la date (JJMMAA).
+            description: Fichier JSON lu par Airbyte.
             data_tests:
               - not_null
       - name: wu_la_madeleine
         description: Station ILAMAD25 (La Madeleine, France), un relevé toutes les 5 minutes.
         columns:
+          - name: data
+            description: JSON du classeur, une clé par jour (JJMMAA) avec la liste des relevés.
+            data_tests:
+              - not_null
           - name: _ab_source_file_url
-            description: Fichier CSV d'origine, dont le nom porte la date (JJMMAA).
+            description: Fichier JSON lu par Airbyte.
             data_tests:
               - not_null
 

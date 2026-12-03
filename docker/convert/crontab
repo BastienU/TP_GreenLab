@@ -1,0 +1,3 @@
+# Conversion Excel -> JSON chaque jour à 5 h 45 UTC, avant la synchronisation
+# Airbyte de 6 h. La sortie va dans les logs du conteneur (docker compose logs).
+45 5 * * * python /app/excel_to_json.py > /proc/1/fd/1 2>&1
