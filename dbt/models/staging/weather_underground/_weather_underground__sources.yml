@@ -10,15 +10,78 @@ sources:
     tables:
       - name: wu_ichtegem
         description: Station IICHTE19 (Ichtegem, Belgique), un relevé toutes les 5 minutes.
+        columns:
+          - name: _ab_source_file_url
+            description: Fichier CSV d'origine, dont le nom porte la date (JJMMAA).
+            data_tests:
+              - not_null
       - name: wu_la_madeleine
         description: Station ILAMAD25 (La Madeleine, France), un relevé toutes les 5 minutes.
+        columns:
+          - name: _ab_source_file_url
+            description: Fichier CSV d'origine, dont le nom porte la date (JJMMAA).
+            data_tests:
+              - not_null
 
 models:
   - name: stg_weather_underground__ichtegem
     description: >
       Relevés de la station IICHTE19, typés, en unités métriques et horodatés
       en UTC. Les lignes vides des onglets sont retirées.
+    columns: &wu_columns
+      - name: observed_at
+        description: Horodatage du relevé (UTC), converti depuis l'heure locale de la station.
+        data_tests:
+          - unique
+          - not_null
+      - name: station_id
+        description: Identifiant Weather Underground.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('wu_stations')
+                field: station_id
+      - name: temperature_c
+        description: Température (°C), convertie depuis °F.
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: -30
+                max_value: 45
+      - name: humidity_pct
+        description: Humidité relative (%).
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: wind_direction_label
+        description: Direction cardinale d'origine.
+      - name: wind_direction_deg
+        description: Direction en degrés. Nulle si la direction d'origine est inconnue de la table wind_directions.
+        data_tests:
+          - not_null:
+              config:
+                where: "wind_direction_label is not null"
+      - name: pressure_hpa
+        description: Pression (hPa), convertie depuis inHg.
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 950
+                max_value: 1050
+      - name: precip_accum_mm
+        description: Cumul de pluie (mm), converti depuis les pouces.
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 300
+
   - name: stg_weather_underground__la_madeleine
     description: >
       Relevés de la station ILAMAD25, typés, en unités métriques et horodatés
       en UTC. Les lignes vides des onglets sont retirées.
+    columns: *wu_columns

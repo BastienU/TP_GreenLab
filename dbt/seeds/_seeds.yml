@@ -12,9 +12,38 @@ seeds:
         latitude: numeric
         longitude: numeric
         elevation_m: numeric
+    columns:
+      - name: station_id
+        description: Identifiant Weather Underground.
+        data_tests:
+          - unique
+          - not_null
+      - name: timezone
+        description: Fuseau horaire IANA des heures des exports.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Europe/Paris', 'Europe/Brussels']
+
   - name: wind_directions
     description: Correspondance entre les 16 directions cardinales et les degrés.
     config:
       column_types:
         label: text
         degrees: numeric
+    columns:
+      - name: label
+        description: Libellé tel qu'écrit dans les exports Weather Underground.
+        data_tests:
+          - unique
+          - not_null
+      - name: degrees
+        description: Direction en degrés (0 = nord, sens horaire).
+        data_tests:
+          - unique
+          - not_null
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 359
