@@ -78,3 +78,18 @@ docker compose up -d sftp
 ```bash
 python3 scripts/airbyte_setup.py
 ```
+
+## Transformation (étape 2)
+
+```bash
+docker compose run --rm dbt build
+```
+
+| Couche | Schéma | Matérialisation | Rôle |
+|---|---|---|---|
+| Seeds | `seeds` | table | Métadonnées des stations amateurs, directions du vent |
+| Staging | `staging` | vue | Typage, unités métriques, horodatage UTC, une vue par table RAW |
+| Intermediate | `intermediate` | vue | Union des deux réseaux dans un format commun |
+| Marts | `marts` | table | Schéma en étoile : `fct_weather_observations`, `dim_weather_stations`, `dim_date` |
+
+Conversions Weather Underground : °F → °C, mph → km/h, inHg → hPa, in → mm, direction cardinale → degrés. Les heures locales (Europe/Paris, Europe/Brussels) sont converties en UTC.

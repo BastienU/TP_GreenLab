@@ -2,4 +2,24 @@ name: greenlab
 version: "1.0.0"
 config-version: 2
 profile: greenlab
+
 model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+
+# Une couche = un schéma PostgreSQL (voir macros/generate_schema_name.sql)
+models:
+  greenlab:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  greenlab:
+    +schema: seeds

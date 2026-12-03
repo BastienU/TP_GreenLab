@@ -1,0 +1,20 @@
+version: 2
+
+seeds:
+  - name: wu_stations
+    description: >
+      Métadonnées des stations amateurs Weather Underground, fournies par
+      l'équipe Data Science. L'altitude est supposée en mètres et le fuseau
+      horaire est celui des heures affichées dans les exports.
+    config:
+      column_types:
+        station_id: text
+        latitude: numeric
+        longitude: numeric
+        elevation_m: numeric
+  - name: wind_directions
+    description: Correspondance entre les 16 directions cardinales et les degrés.
+    config:
+      column_types:
+        label: text
+        degrees: numeric

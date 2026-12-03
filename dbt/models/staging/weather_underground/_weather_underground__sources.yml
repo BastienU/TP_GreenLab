@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: weather_underground
+    description: >
+      Données brutes des stations amateurs Weather Underground, chargées par
+      Airbyte (connecteur SFTP Bulk, un CSV par onglet Excel). Toutes les
+      valeurs sont du texte avec leur unité.
+    schema: raw
+    tables:
+      - name: wu_ichtegem
+        description: Station IICHTE19 (Ichtegem, Belgique), un relevé toutes les 5 minutes.
+      - name: wu_la_madeleine
+        description: Station ILAMAD25 (La Madeleine, France), un relevé toutes les 5 minutes.
+
+models:
+  - name: stg_weather_underground__ichtegem
+    description: >
+      Relevés de la station IICHTE19, typés, en unités métriques et horodatés
+      en UTC. Les lignes vides des onglets sont retirées.
+  - name: stg_weather_underground__la_madeleine
+    description: >
+      Relevés de la station ILAMAD25, typés, en unités métriques et horodatés
+      en UTC. Les lignes vides des onglets sont retirées.

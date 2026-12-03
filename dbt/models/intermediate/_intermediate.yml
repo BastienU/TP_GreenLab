@@ -1,0 +1,10 @@
+version: 2
+
+models:
+  - name: int_weather_stations
+    description: Stations InfoClimat et Weather Underground dans un format commun.
+  - name: int_weather_observations
+    description: >
+      Relevés des deux réseaux dans un format commun (unités métriques,
+      horodatage UTC). observation_id est le hachage MD5 de la station et de
+      l'horodatage.

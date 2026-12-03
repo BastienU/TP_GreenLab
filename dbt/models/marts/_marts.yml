@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: dim_weather_stations
+    description: Dimension des stations météo, y compris les métadonnées des stations amateurs.
+    columns:
+      - name: station_id
+        description: Identifiant de la station dans son réseau.
+      - name: network
+        description: Réseau d'origine (InfoClimat ou Weather Underground).
+      - name: station_type
+        description: synop, static (InfoClimat) ou amateur (Weather Underground).
+      - name: elevation_m
+        description: Altitude en mètres.
+      - name: timezone
+        description: Fuseau horaire des heures locales de la station.
+      - name: hardware
+        description: Matériel déclaré (stations amateurs uniquement).
+      - name: software
+        description: Logiciel déclaré (stations amateurs uniquement).
+      - name: license
+        description: Licence des données (InfoClimat uniquement).
+
+  - name: dim_date
+    description: Dimension calendaire, un jour UTC par ligne.
+    columns:
+      - name: date_day
+        description: Date (UTC).
+      - name: day_of_week
+        description: Jour ISO, de 1 (lundi) à 7 (dimanche).
+
+  - name: fct_weather_observations
+    description: >
+      Table de faits des relevés météo, un par station et par horodatage UTC.
+      Unités métriques. Les mesures absentes d'un réseau valent null.
+    columns:
+      - name: observation_id
+        description: Clé du relevé, hachage MD5 de station_id et observed_at.
+      - name: station_id
+        description: Clé étrangère vers dim_weather_stations.
+      - name: date_day
+        description: Clé étrangère vers dim_date.
+      - name: observed_at
+        description: Horodatage du relevé, en UTC.
+      - name: temperature_c
+        description: Température de l'air (°C).
+      - name: dew_point_c
+        description: Point de rosée (°C).
+      - name: humidity_pct
+        description: Humidité relative (%).
+      - name: wind_direction_deg
+        description: Direction du vent (degrés). Convertie depuis les 16 directions cardinales pour Weather Underground.
+      - name: wind_speed_kmh
+        description: Vitesse moyenne du vent (km/h).
+      - name: wind_gust_kmh
+        description: Rafales (km/h).
+      - name: pressure_hpa
+        description: Pression (hPa). Ramenée au niveau de la mer pour InfoClimat.
+      - name: precip_1h_mm
+        description: Précipitations sur 1 heure (mm), InfoClimat.
+      - name: precip_3h_mm
+        description: Précipitations sur 3 heures (mm), InfoClimat.
+      - name: precip_rate_mm_h
+        description: Intensité des précipitations (mm/h), Weather Underground.
+      - name: precip_accum_mm
+        description: Cumul des précipitations depuis minuit, heure locale (mm), Weather Underground.
+      - name: visibility_m
+        description: Visibilité horizontale (m), station synoptique uniquement.
+      - name: cloud_cover_octas
+        description: Nébulosité (octas), station synoptique uniquement.
+      - name: snow_depth_cm
+        description: Hauteur de neige (cm), station synoptique uniquement.
+      - name: present_weather_code
+        description: Code OMM du temps présent, station synoptique uniquement.
+      - name: uv_index
+        description: Indice UV, Weather Underground.
+      - name: solar_radiation_w_m2
+        description: Rayonnement solaire (W/m²), Weather Underground.
+      - name: extracted_at
+        description: Date de chargement par Airbyte.
