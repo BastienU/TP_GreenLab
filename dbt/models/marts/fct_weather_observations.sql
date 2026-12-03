@@ -1,3 +1,16 @@
+-- Index :
+--   (station_id, observed_at) unique : une mesure par station et par instant ;
+--     sert aussi aux filtres par station et période, et à la clé étrangère station_id.
+--   date_day : jointure avec dim_date et agrégations par jour.
+{{
+    config(
+        indexes=[
+            {'columns': ['station_id', 'observed_at'], 'unique': true},
+            {'columns': ['date_day']},
+        ]
+    )
+}}
+
 -- Table de faits : un relevé par station et par horodatage (UTC)
 select
     observations.observation_id,
