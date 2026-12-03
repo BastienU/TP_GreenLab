@@ -60,7 +60,7 @@ Les identifiants sont dans `.env`, qui n'est pas versionné.
 | Weather Underground Ichtegem | SFTP Bulk (JSON) | `raw.wu_ichtegem` | 1 (1 899 relevés) |
 | Weather Underground La Madeleine | SFTP Bulk (JSON) | `raw.wu_la_madeleine` | 1 (1 908 relevés) |
 
-- Destination : PostgreSQL, schéma `raw`.
+- Destination : PostgreSQL, schéma `raw`, option « Drop tables with CASCADE » : les vues dbt qui dépendent des tables RAW sont supprimées à chaque synchronisation, puis recréées par `dbt build`.
 - Mode : Full Refresh Overwrite (sources statiques, aucun doublon).
 - Fréquence : quotidienne, à 6 h UTC.
 - InfoClimat : une ligne JSON imbriquée, découpée ensuite par dbt.

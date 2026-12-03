@@ -60,7 +60,7 @@ def build_sources(env):
             "streams": [
                 {
                     "name": f"wu_{station}",
-                    "globs": [f"wu_{station}.json"],
+                    "globs": [f"**/wu_{station}.json"],
                     "validation_policy": "Emit Record",
                     "schemaless": True,
                     "format": {"filetype": "jsonl"},
@@ -144,10 +144,17 @@ class Airbyte:
     def delete(self, path):
         return self._send("DELETE", path)
 
+    def patch(self, path, body):
+        return self._send("PATCH", path, body)
+
     def find_or_create(self, kind, id_key, match, body):
         existing = self.get(f"/{kind}?limit=100").get("data", [])
         for item in existing:
             if all(item.get(key) == value for key, value in match.items()):
+                # Source ou destination existante : on applique la configuration
+                # actuelle du script.
+                if "configuration" in body and kind in ("sources", "destinations"):
+                    self.patch(f"/{kind}/{item[id_key]}", {"configuration": body["configuration"]})
                 return item[id_key], False
         return self.post(f"/{kind}", body)[id_key], True
 
@@ -174,6 +181,10 @@ def main():
                 "password": env["POSTGRES_PASSWORD"],
                 "ssl_mode": {"mode": "disable"},
                 "tunnel_method": {"tunnel_method": "NO_TUNNEL"},
+                # Les vues dbt (staging, intermediate) dépendent des tables RAW :
+                # sans CASCADE, Airbyte ne peut pas les remplacer. dbt build
+                # recrée ensuite les vues supprimées.
+                "drop_cascade": True,
             },
         },
     )
